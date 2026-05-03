@@ -1,0 +1,123 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  user
+  admin
+}
+
+enum MatchStatus {
+  upcoming
+  live
+  completed
+  cancelled
+}
+
+enum TransactionType {
+  credit
+  debit
+}
+
+model User {
+  id           Int           @id @default(autoincrement())
+  username     String        @unique @db.VarChar(50)
+  email        String        @unique @db.VarChar(100)
+  password     String        @db.VarChar(255)
+  role         Role          @default(user)
+  wallet       Float         @default(0)
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+  participants Participant[]
+  transactions Transaction[]
+  payment_requests PaymentRequest[]
+
+  @@index([email])
+  @@index([username])
+  @@map("users")
+}
+
+model Match {
+  id                 Int           @id @default(autoincrement())
+  title              String        @db.VarChar(150)
+  game               String        @db.VarChar(100)
+  entry_fee          Float         @default(0)
+  prize_pool         Float         @default(0)
+  prize_distribution Json?
+  max_slots          Int
+  filled_slots       Int           @default(0)
+  status             MatchStatus   @default(upcoming)
+  match_start_time   DateTime
+  room_id            String?       @db.VarChar(100)
+  room_password      String?       @db.VarChar(100)
+  room_released      Boolean       @default(false)
+  map                String?       @db.VarChar(100)
+  match_type         String?       @db.VarChar(50)
+  createdAt          DateTime      @default(now()) @map("created_at")
+  updatedAt          DateTime      @updatedAt @map("updated_at")
+  participants       Participant[]
+
+  @@index([status])
+  @@index([match_start_time])
+  @@index([game])
+  @@map("matches")
+}
+
+model Participant {
+  id         Int      @id @default(autoincrement())
+  user_id    Int
+  match_id   Int
+  rank       Int?
+  kills      Int?
+  prize_won  Float?   @default(0)
+  joined_at  DateTime @default(now())
+  user       User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  match      Match    @relation(fields: [match_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, match_id])
+  @@index([match_id])
+  @@index([user_id])
+  @@map("participants")
+}
+
+model Transaction {
+  id          Int             @id @default(autoincrement())
+  user_id     Int
+  type        TransactionType
+  amount      Float
+  description String?         @db.VarChar(255)
+  match_id    Int?
+  createdAt   DateTime        @default(now()) @map("created_at")
+  user        User            @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@index([type])
+  @@index([createdAt])
+  @@map("transactions")
+}
+
+model PaymentRequest {
+  id          Int           @id @default(autoincrement())
+  user_id     Int
+  user        User          @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  amount      Float
+  utr_number  String        @unique @db.VarChar(50)
+  status      PaymentStatus @default(PENDING)
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+
+  @@index([user_id])
+  @@index([status])
+  @@map("payment_requests")
+}
+
+enum PaymentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
